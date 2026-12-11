@@ -18,6 +18,7 @@ var kind = require('enyo/kind'),
     RecordModel = require('../data/RecordModel'),
     syncCollection = require('../util/syncCollection'),
     isNearBottom = require('../util/isNearBottom'),
+    scrollBounds = require('../util/scrollBounds'),
     bubbleHit = require('../util/bubbleHit'),
     SwipeableItem = require('./widgets/SwipeableItem'),
     prependedCount = require('../util/prependedCount'),
@@ -589,7 +590,7 @@ module.exports = kind({
         this._imgRelayoutTimer = setTimeout(function () {
             self._imgRelayoutTimer = null;
             if (!self.$ || !self.$.list) { return; }
-            var follow = isNearBottom(self.$.scroller.getScrollBounds());
+            var follow = isNearBottom(scrollBounds(self.$.scroller));
             self.$.list.refresh();
             if (follow) {
                 self.revealListBottomSoon();
@@ -908,7 +909,7 @@ module.exports = kind({
         if (typing === this.$.typingBubble.showing) {
             return;
         }
-        var follow = typing && isNearBottom(this.$.scroller.getScrollBounds());
+        var follow = typing && isNearBottom(scrollBounds(this.$.scroller));
         this.$.typingBubble.setShowing(typing);
         if (follow) {
             this.revealListBottom();
@@ -1080,7 +1081,7 @@ module.exports = kind({
         // Measure before the merge: the new rows are what push the bottom out of reach.
         // While searching, the list stays on the match rather than following new messages down.
         var follow = this._followToEnd ||
-            (!(this._search && this._search.query) && isNearBottom(this.$.scroller.getScrollBounds()));
+            (!(this._search && this._search.query) && isNearBottom(scrollBounds(this.$.scroller)));
         this._followToEnd = false;
 
         this.messages = results;
@@ -1586,7 +1587,7 @@ module.exports = kind({
 
     /** Whether the newest message was in view when scrolling stopped; see handleResize. */
     noteScrollPosition: function () {
-        this._atEnd = isNearBottom(this.$.scroller.getScrollBounds());
+        this._atEnd = isNearBottom(scrollBounds(this.$.scroller));
         this.updateJumpButton();
     },
 
@@ -1680,7 +1681,8 @@ module.exports = kind({
 
     updateJumpButton: function () {
         var away = !!this.collection && this.collection.length > 0 &&
-            !isNearBottom(this.$.scroller.getScrollBounds());
+            // Read without stopping the list: this runs for every frame of a scroll.
+            !isNearBottom(scrollBounds(this.$.scroller));
         if (!away) {
             this._jumpNew = 0;
         }
