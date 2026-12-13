@@ -243,6 +243,30 @@ describe('transportPicker.serviceNameFor', function () {
         assert.equal(picker.serviceNameFor(transports[1]), 'SMS');
     });
 
+    it('says MMS for a phone number only while the staged files would go out as one', function () {
+        var fileCarrier = bootstrap.load('util/fileCarrier.js');
+        var photo = [{ path: '/media/internal/DCIM/a.jpg', name: 'a.jpg', type: 'image' }];
+        appState.accountService = accountsFor(['sms', 'type_signal'], TEMPLATES);
+        var phone = picker.setTransportsByPerson(ADA, null)[0];
+        try {
+            fileCarrier.setMmsAvailable(true);
+            assert.equal(picker.serviceNameFor(phone, photo), 'MMS');
+            assert.equal(picker.serviceNameFor({ serviceName: 'mms' }, photo), 'MMS');
+            // nothing staged: a text goes as SMS, in an MMS thread too
+            assert.equal(picker.serviceNameFor(phone, []), 'SMS');
+            assert.equal(picker.serviceNameFor(phone), 'SMS');
+            assert.equal(picker.serviceNameFor({ serviceName: 'mms' }, []), 'SMS');
+            // an IM service carries the file itself and keeps its name
+            assert.equal(picker.serviceNameFor({ serviceName: 'type_signal' }, photo), 'Signal');
+            // telephonyd cannot send an MMS now: the send stops rather than drop the files, and
+            // the label does not promise an MMS
+            fileCarrier.setMmsAvailable(false);
+            assert.equal(picker.serviceNameFor(phone, photo), 'SMS');
+        } finally {
+            fileCarrier.setMmsAvailable(false);
+        }
+    });
+
     it('falls back to the template name, then a known name or the capitalised service id', function () {
         appState.accountService = accountsFor([], TEMPLATES);
         assert.equal(picker.serviceNameFor({ serviceName: 'type_telegram' }), 'Telegram');
