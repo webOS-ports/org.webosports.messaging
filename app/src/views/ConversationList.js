@@ -1791,7 +1791,8 @@ module.exports = kind({
         var selected = transportPicker.getSelectedTransport();
         // Whose typing the header shows follows the service picked.
         this.renderHeader();
-        this.setTransportButton(selected ? transportPicker.serviceNameFor(selected) : $L("."),
+        // "MMS" while the staged files would go out as one, "SMS" otherwise.
+        this.setTransportButton(selected ? transportPicker.serviceNameFor(selected, this.outboundAttachments) : $L("."),
             transportPicker.iconFor(selected));
         var count = transportPicker.getTransports().length;
         this.$.transportButton.setShowing(count > 0);
@@ -3655,6 +3656,8 @@ module.exports = kind({
         if (box.hasNode()) {
             box.render();
         }
+        // The files decide whether the message goes as SMS or MMS, and the header says which.
+        this.updateTransportButton();
         this.relayout();
     },
 

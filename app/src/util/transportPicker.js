@@ -9,6 +9,7 @@
 
 var messagingUtils = require('./messagingUtils'),
     appState = require('./appState'),
+    fileCarrier = require('./fileCarrier'),
     $L = require('enyo/i18n').$L;
 
 /** Names for a service whose account template is not there (yet), e.g. while signing in. */
@@ -188,13 +189,16 @@ module.exports = {
      * Header label for a transport: only the service the message goes out on ("Signal",
      * "Telegram", "SMS"). The address belongs to the conversation, whose name is already next to
      * it; the menu, where one address has to be picked from several, still shows it (labelFor).
+     *
+     * A phone number takes SMS and MMS alike. With staged files given, it says "MMS" when they
+     * would go out as one, by the test the send itself uses (fileCarrier.sendsAsMms), else "SMS".
      */
-    serviceNameFor: function (transport) {
+    serviceNameFor: function (transport, staged) {
         if (!transport) {
             return "";
         }
         if (transport.isPhone || messagingUtils.utils.isTextMessage(transport.serviceName)) {
-            return $L("SMS");
+            return fileCarrier.sendsAsMms(staged, transport.serviceName || "sms") ? $L("MMS") : $L("SMS");
         }
         return serviceLabel(transport.serviceName);
     },
