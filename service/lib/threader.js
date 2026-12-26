@@ -307,11 +307,21 @@ function createRun({ db, tempdb, log = console, now = () => Date.now() }) {
 		// is holding the imchannels (channelLinkRefused, as linkChannel sets): ordering is cosmetic and
 		// a refused channel write must not take the thread writes batched with it down too.
 		if (!channelLinkRefused) {
+			// The imchannel's current lastMessageTimestamp by _id, so this forward path takes the
+			// MAX with the value the roster sync (imlibpurpleservice, from the server's per-chat
+			// last activity) may have written. A channel whose thread advanced this run was loaded
+			// through channelFor, so it is in the map; neither source then lowers a time the other
+			// set newer (e.g. a server activity we have no local message for yet).
+			const chanBase = new Map();
+			for (const c of channels.values()) {
+				if (c && c._id) { chanBase.set(c._id, c.lastMessageTimestamp || 0); }
+			}
 			const chan = new Map();
 			for (const [id, fields] of entries) {
 				if (fields.timestamp === undefined) { continue; }
 				const t = threads.get(id);
-				if (t && t.channelId && typeof t.timestamp === "number" && (chan.get(t.channelId) || 0) < t.timestamp) {
+				if (t && t.channelId && typeof t.timestamp === "number" &&
+					Math.max(chan.get(t.channelId) || 0, chanBase.get(t.channelId) || 0) < t.timestamp) {
 					chan.set(t.channelId, t.timestamp);
 				}
 			}
