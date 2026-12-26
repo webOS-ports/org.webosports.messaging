@@ -140,4 +140,23 @@ describe('the migration from the old threader', function () {
         assert.ok(live(env, THREAD).some(function (t) { return t.normalizedAddress === "31655555555"; }));
         env.service.bus.stop();
     });
+
+    it('backfills a channel\'s last message time from its thread, for rooms synced before the threader kept it', async function () {
+        var env = boot();
+        var CHANNEL = "com.palm.imchannel:1";
+        var ch = (await seed.putAll(env.db, [{ _kind: CHANNEL, serviceName: "type_teams", serverId: "s",
+            remoteId: "19:x@thread.v2", displayName: "Old Room", position: 3 }]))[0];
+        // A thread the old sync already made for that channel: it has a newest-message time, but the
+        // channel was left unstamped (it synced before the threader kept lastMessageTimestamp).
+        await seed.putAll(env.db, [thread({ channelId: ch._id, serverId: "s", timestamp: 4242, displayName: "Old Room" })]);
+        await ask(env.handle, "assignMessages", { lastCheckedRev: 0 });
+        var channel = live(env, CHANNEL).find(function (c) { return c._id === ch._id; });
+        assert.equal(channel.lastMessageTimestamp, 4242, 'channel got its thread\'s newest time');
+        // A later activation (migration already done, no new messages) does not rewrite the channel.
+        var rev = channel._rev;
+        await ask(env.handle, "assignMessages", { lastCheckedRev: 0 });
+        channel = live(env, CHANNEL).find(function (c) { return c._id === ch._id; });
+        assert.equal(channel._rev, rev, 'a later activation does not churn the channel');
+        env.service.bus.stop();
+    });
 });
