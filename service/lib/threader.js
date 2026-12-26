@@ -294,11 +294,33 @@ function createRun({ db, tempdb, log = console, now = () => Date.now() }) {
 	// merge was lost is put right by the next recount of its messages.
 	async function flush() {
 		const ls = links.splice(0, links.length);
-		const merges = Array.from(dirty.entries()).map(([id, fields]) => Object.assign({ _id: id }, fields));
+		const entries = Array.from(dirty.entries());
+		const merges = entries.map(([id, fields]) => Object.assign({ _id: id }, fields));
+		const threadCount = merges.length;
+		// A channel thread whose newest message advanced this run: carry its time onto the imchannel
+		// as lastMessageTimestamp, so the Servers/Rooms channel list can order a server's rooms by
+		// recency. Teams has no other order - its imchannel "position" is sync order, so its chats
+		// list in a meaningless order without this; Discord/IRC keep their position order. Folded
+		// into the thread merge so ordering adds no extra db8 round-trip, keyed by the thread's
+		// imchannel id and reduced to the newest where two threads share a channel; a channel with no
+		// message yet gets no field and the bylastmessage index defaults it to 0. Skipped once the app
+		// is holding the imchannels (channelLinkRefused, as linkChannel sets): ordering is cosmetic and
+		// a refused channel write must not take the thread writes batched with it down too.
+		if (!channelLinkRefused) {
+			const chan = new Map();
+			for (const [id, fields] of entries) {
+				if (fields.timestamp === undefined) { continue; }
+				const t = threads.get(id);
+				if (t && t.channelId && typeof t.timestamp === "number" && (chan.get(t.channelId) || 0) < t.timestamp) {
+					chan.set(t.channelId, t.timestamp);
+				}
+			}
+			for (const [cid, ts] of chan) { merges.push({ _id: cid, lastMessageTimestamp: ts }); }
+		}
 		dirty.clear();
 		if (ls.length) { await db.merge(ls); }
 		if (merges.length) { await db.merge(merges); }
-		return { threads: merges.length, messages: ls.length };
+		return { threads: threadCount, messages: ls.length };
 	}
 
 	return { thread, update, flush, getThread, notifications: () => new Map(notify), threads };
