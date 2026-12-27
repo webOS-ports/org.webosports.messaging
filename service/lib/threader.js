@@ -325,7 +325,13 @@ function createRun({ db, tempdb, log = console, now = () => Date.now() }) {
 					chan.set(t.channelId, t.timestamp);
 				}
 			}
-			for (const [cid, ts] of chan) { merges.push({ _id: cid, lastMessageTimestamp: ts }); }
+			// Only channels we loaded this run (chanBase) are known to exist; a thread can still carry a
+			// stale channelId for an imchannel since deleted or re-enumerated with a new _id (e.g. after
+			// a roster re-sync). Merging an _id db8 cannot resolve a kind for fails the WHOLE batch with
+			// -3969 "kind not specified" - which, folded in with the thread writes, lost every thread
+			// update in the run and left the activity un-rearmed, stalling all threading. So carry the
+			// time only for a channel we actually loaded; a stale id just forgoes the cosmetic ordering.
+			for (const [cid, ts] of chan) { if (chanBase.has(cid)) { merges.push({ _id: cid, lastMessageTimestamp: ts }); } }
 		}
 		dirty.clear();
 		if (ls.length) { await db.merge(ls); }
