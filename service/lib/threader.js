@@ -294,11 +294,49 @@ function createRun({ db, tempdb, log = console, now = () => Date.now() }) {
 	// merge was lost is put right by the next recount of its messages.
 	async function flush() {
 		const ls = links.splice(0, links.length);
-		const merges = Array.from(dirty.entries()).map(([id, fields]) => Object.assign({ _id: id }, fields));
+		const entries = Array.from(dirty.entries());
+		const merges = entries.map(([id, fields]) => Object.assign({ _id: id }, fields));
+		const threadCount = merges.length;
+		// A channel thread whose newest message advanced this run: carry its time onto the imchannel
+		// as lastMessageTimestamp, so the Servers/Rooms channel list can order a server's rooms by
+		// recency. Teams has no other order - its imchannel "position" is sync order, so its chats
+		// list in a meaningless order without this; Discord/IRC keep their position order. Folded
+		// into the thread merge so ordering adds no extra db8 round-trip, keyed by the thread's
+		// imchannel id and reduced to the newest where two threads share a channel; a channel with no
+		// message yet gets no field and the bylastmessage index defaults it to 0. Skipped once the app
+		// is holding the imchannels (channelLinkRefused, as linkChannel sets): ordering is cosmetic and
+		// a refused channel write must not take the thread writes batched with it down too.
+		if (!channelLinkRefused) {
+			// The imchannel's current lastMessageTimestamp by _id, so this forward path takes the
+			// MAX with the value the roster sync (imlibpurpleservice, from the server's per-chat
+			// last activity) may have written. A channel whose thread advanced this run was loaded
+			// through channelFor, so it is in the map; neither source then lowers a time the other
+			// set newer (e.g. a server activity we have no local message for yet).
+			const chanBase = new Map();
+			for (const c of channels.values()) {
+				if (c && c._id) { chanBase.set(c._id, c.lastMessageTimestamp || 0); }
+			}
+			const chan = new Map();
+			for (const [id, fields] of entries) {
+				if (fields.timestamp === undefined) { continue; }
+				const t = threads.get(id);
+				if (t && t.channelId && typeof t.timestamp === "number" &&
+					Math.max(chan.get(t.channelId) || 0, chanBase.get(t.channelId) || 0) < t.timestamp) {
+					chan.set(t.channelId, t.timestamp);
+				}
+			}
+			// Only channels we loaded this run (chanBase) are known to exist; a thread can still carry a
+			// stale channelId for an imchannel since deleted or re-enumerated with a new _id (e.g. after
+			// a roster re-sync). Merging an _id db8 cannot resolve a kind for fails the WHOLE batch with
+			// -3969 "kind not specified" - which, folded in with the thread writes, lost every thread
+			// update in the run and left the activity un-rearmed, stalling all threading. So carry the
+			// time only for a channel we actually loaded; a stale id just forgoes the cosmetic ordering.
+			for (const [cid, ts] of chan) { if (chanBase.has(cid)) { merges.push({ _id: cid, lastMessageTimestamp: ts }); } }
+		}
 		dirty.clear();
 		if (ls.length) { await db.merge(ls); }
 		if (merges.length) { await db.merge(merges); }
-		return { threads: merges.length, messages: ls.length };
+		return { threads: threadCount, messages: ls.length };
 	}
 
 	return { thread, update, flush, getThread, notifications: () => new Map(notify), threads };

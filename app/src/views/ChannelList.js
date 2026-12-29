@@ -248,10 +248,17 @@ module.exports = kind({
             // No server drilled into yet, so don't hit the db; the list stays empty until setServer.
             return;
         }
+        // Teams has no meaningful channel order - its imchannel "position" is just sync order, so
+        // its chats would list randomly. Order a Teams server's rooms by their last message, newest
+        // first (lastMessageTimestamp is kept on the imchannel by the chatthreader; the
+        // bylastmessage index defaults it to 0 so a room with no message yet still lists, at the
+        // bottom). Other servers (Discord guild channels, IRC) keep the server-defined position.
+        var byRecency = this.server && this.server.serviceName === "type_teams";
         this.channelService.call({
             query: {
                 where: [{ prop: "serverId", op: "=", val: this.serverId }],
-                orderBy: "position"
+                orderBy: byRecency ? "lastMessageTimestamp" : "position",
+                desc: byRecency
             }
         });
     },

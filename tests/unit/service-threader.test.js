@@ -87,6 +87,30 @@ describe('threading a message', function () {
         assert.equal(t.unreadCount, 2);
     });
 
+    it('stamps the channel thread\'s last message time onto its imchannel, for the rooms list to order by', async function () {
+        var channel = { _kind: "com.palm.imchannel:1", serviceName: "type_teams", remoteId: "19:meeting_abc@thread.v2",
+            serverId: "teams-server", displayName: "Standup" };
+        var env = await setup([channel]);
+        var opts = { service: "type_teams", account: "me", channelName: "19:meeting_abc@thread.v2", serverName: "Teams" };
+        var older = seed.imIn("alice", "first", Object.assign({ at: 1000 }, opts));
+        var newer = seed.imIn("bob", "second", Object.assign({ at: 5000 }, opts));
+        await deliver(env, [older, newer]);
+        var t = threadOf(env, newer);
+        // The imchannel carries the newest message time so ChannelList can orderBy lastMessageTimestamp.
+        assert.equal(env.db.all("com.palm.imchannel:1")[0].lastMessageTimestamp, 5000);
+        assert.equal(t.timestamp, 5000);
+    });
+
+    it('does not lower a channel\'s last message time when an older message arrives later', async function () {
+        var channel = { _kind: "com.palm.imchannel:1", serviceName: "type_teams", remoteId: "19:x@thread.v2",
+            serverId: "teams-server", displayName: "Room" };
+        var env = await setup([channel]);
+        var opts = { service: "type_teams", account: "me", channelName: "19:x@thread.v2", serverName: "Teams" };
+        await deliver(env, [seed.imIn("alice", "newest", Object.assign({ at: 9000 }, opts))]);
+        await deliver(env, [seed.imIn("bob", "backfilled old", Object.assign({ at: 2000 }, opts))]);
+        assert.equal(env.db.all("com.palm.imchannel:1")[0].lastMessageTimestamp, 9000);
+    });
+
     it('never names a channel by its raw id, and takes its real title when one arrives', async function () {
         var env = await setup();
         var opts = { service: "type_whatsapp", account: "+31600000000", channelName: "120363025246125486@g.us", serverName: "WhatsApp" };

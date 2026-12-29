@@ -19,12 +19,15 @@
 "use strict";
 
 const address = require("./address.js");
-const { createRun, THREAD_KIND } = require("./threader.js");
+const { createRun, THREAD_KIND, CHANNEL_KIND } = require("./threader.js");
 const { recountThreads } = require("./recount.js");
 
 const MESSAGE_KIND = "com.palm.message:1";
 const LOGINSTATE_KIND = "com.palm.imloginstate:1";
-const VERSION = 1;
+// 2: backfill imchannel.lastMessageTimestamp so rooms synced before the threader kept it still
+// order by recency (backfillChannelTimes). Bumping the version re-runs the one migration once
+// more; everything here is idempotent, so a second run over already-migrated threads is a no-op.
+const VERSION = 2;
 
 async function messagesOf(db, threadId) {
 	const found = await db.find({ from: MESSAGE_KIND, where: [{ prop: "conversations", op: "=", val: threadId }] });
@@ -102,12 +105,40 @@ async function rethreadOwnAccounts({ db, tempdb, log, now }, touched) {
 	return { threads: removed, messages };
 }
 
+// Carry each channel thread's newest message time onto its imchannel as lastMessageTimestamp, so
+// the Servers/Rooms list can order a server's rooms by recency (ChannelList does this for Teams,
+// whose imchannel "position" is only sync order). The threader keeps this up to date from now on;
+// this seeds channels whose messages all arrived before it did. Every channel (not just Teams),
+// to match the threader; db.find pages past 500 on its own, and only a channel whose stored time
+// is lower is written, so re-running the migration bumps no _rev.
+async function backfillChannelTimes(db, log) {
+	const threads = (await db.find({ from: THREAD_KIND }))
+		.filter((t) => !t._del && t.channelId && typeof t.timestamp === "number");
+	const newest = new Map();
+	for (const t of threads) {
+		if ((newest.get(t.channelId) || 0) < t.timestamp) { newest.set(t.channelId, t.timestamp); }
+	}
+	if (!newest.size) { return { channels: 0 }; }
+	const channels = await db.get(Array.from(newest.keys()));
+	const merges = [];
+	for (const c of channels) {
+		if (c && !c._del && c._kind && c._kind.indexOf(CHANNEL_KIND.split(":")[0]) === 0
+			&& (c.lastMessageTimestamp || 0) < newest.get(c._id)) {
+			merges.push({ _id: c._id, lastMessageTimestamp: newest.get(c._id) });
+		}
+	}
+	if (merges.length) { await db.merge(merges); }
+	log.log("migrate: backfilled lastMessageTimestamp on " + merges.length + " channels");
+	return { channels: merges.length };
+}
+
 async function migrate({ db, tempdb, log = console, now }) {
 	const touched = new Set();
 	const whatsapp = await rekeyWhatsApp(db, log, touched);
 	const own = await rethreadOwnAccounts({ db, tempdb, log, now }, touched);
 	const recounted = await recountThreads(db, Array.from(touched));
-	return { version: VERSION, whatsapp, own, recounted: recounted.length };
+	const channels = await backfillChannelTimes(db, log);
+	return { version: VERSION, whatsapp, own, recounted: recounted.length, channels: channels.channels };
 }
 
 module.exports = { migrate, VERSION };
