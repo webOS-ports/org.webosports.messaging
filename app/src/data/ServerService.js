@@ -18,6 +18,7 @@ var kind = require('enyo/kind'),
     Component = require('enyo/Component'),
     LunaService = require('enyo-webos/LunaService'),
     cancelRequests = require('../util/cancelRequests'),
+    pagedFind = require('../util/pagedFind'),
     messagingUtils = require('../util/messagingUtils'),
     mockDb = require('./mockDb');
 
@@ -43,9 +44,14 @@ var SubscribedFind = kind({
         }
     ],
 
+    /**
+     * params.query: the find. params.all: follow the find's pages to the last and give the
+     * records of all of them (util/pagedFind), where db8 alone stops at 500.
+     */
     call: function (params) {
         var query = (params && params.query) || {};
         query.from = this.dbKind;
+        this.pages = (params && params.all) ? pagedFind.pager(query) : null;
 
         if (mockDb.enabled) {
             var self = this;
@@ -65,6 +71,16 @@ var SubscribedFind = kind({
     gotResults: function (inSender, inResponse) {
         if (inResponse && inResponse.fired) {
             this.doWatch();
+            return;
+        }
+        if (this.pages) {
+            // Each page is watched: a change is reported on the watch of the page it falls in.
+            var next = this.pages.add(inResponse);
+            if (next) {
+                this.$.find.send({ query: next, watch: true });
+                return;
+            }
+            this.doResults({ results: this.pages.results() });
             return;
         }
         this.doResults({ results: (inResponse && inResponse.results) || [] });
