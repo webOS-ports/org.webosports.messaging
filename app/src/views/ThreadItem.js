@@ -105,15 +105,16 @@ module.exports = kind({
 
     /**
      * 1:1 chats keep the buddy avatar; group chats (which have no person) show the service logo
-     * instead, so you can tell at a glance which network a group is on.
+     * instead, so you can tell at a glance which network a group is on. So does a Facebook friend
+     * without a picture.
      */
     updateContactImage: function (inPerson, inThread) {
-        if (inPerson) {
+        var svc = inThread && (inThread.serviceName || inThread.replyService);
+        if (!messagingUtils.person.showsServiceIcon(inPerson, svc)) {
             this.$.contactImage.setAttribute("src", messagingUtils.person.getDisplayImage(inPerson));
             this.setServiceIconStyle(false);
             return;
         }
-        var svc = inThread && (inThread.serviceName || inThread.replyService);
         var icon = this.getServiceIcon(svc);
         this.$.contactImage.setAttribute("src", icon || messagingUtils.person.getDisplayImage(inPerson));
         // Provider logos already have their own rounded edges, so the square photo frame clashes

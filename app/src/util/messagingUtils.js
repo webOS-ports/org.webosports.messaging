@@ -753,6 +753,16 @@ var messaging = module.exports = {
         },
 
         /**
+         * Whether a chat with this person shows the service's icon in the Chats list, as a group chat
+         * does, instead of the silhouette: a Facebook friend whose profile picture Facebook does not
+         * give out.
+         */
+        showsServiceIcon: function (inPerson, serviceName) {
+            return !inPerson || (serviceName === "type_gometa" &&
+                messaging.person.getDisplayImage(inPerson) === messaging.person.DEFAULT_IMAGE);
+        },
+
+        /**
          * An avatar <img> that failed to load. The photo paths come from the transports' own
          * caches, so the file can be gone, half-written, or unreadable to the app - libpurple
          * writes its buddy icons 0600 root, and the app runs as another user - and the browser

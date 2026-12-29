@@ -505,6 +505,15 @@ describe('person helpers', function () {
         assert.equal(person.getDisplayImage(undefined), 'assets/list-avatar-default.svg');
     });
 
+    it('a group, and a Facebook friend without a picture, show the service icon', function () {
+        var pictured = { photos: { squarePhotoPath: '/p.png' } };
+        assert.equal(person.showsServiceIcon(undefined, 'type_whatsapp'), true);
+        assert.equal(person.showsServiceIcon({}, 'type_gometa'), true);
+        assert.equal(person.showsServiceIcon(pictured, 'type_gometa'), false);
+        assert.equal(person.showsServiceIcon({}, 'type_whatsapp'), false);
+        assert.equal(person.showsServiceIcon({}, undefined), false);
+    });
+
     it('avatarFailed swaps a photo that would not load for the silhouette', function () {
         var img = {
             attrs: { src: '/var/luna/data/im-avatars/abc.jpg' },
