@@ -168,8 +168,29 @@ module.exports = kind({
         },
 
         {
+            name: "noMeetingChatDialog", kind: Popup, centered: true, floating: true, modal: true,
+            components: [
+                {
+                    content: $L("This meeting's chat is not among the chats of a Teams account on this device."),
+                    style: "padding-bottom: 22px; text-align: center;"
+                },
+                {
+                    classes: "flex-row", components: [
+                        { classes: "flex-auto" },
+                        { kind: Button, content: $L("OK"), ontap: "closeNoMeetingChatDialog" },
+                        { classes: "flex-auto" }
+                    ]
+                }
+            ]
+        },
+
+        {
             name: 'threadFinder', kind: LunaService, service: DB_SERVICE, method: 'get',
             onResponse: 'gotThread', onError: 'serviceErr'
+        },
+        {
+            name: 'meetingChatFinder', kind: LunaService, service: DB_SERVICE, method: 'find',
+            onResponse: 'gotMeetingChat', onError: 'serviceErr'
         },
         {
             name: 'threadMerge', kind: LunaService, service: DB_SERVICE, method: 'merge',
@@ -719,14 +740,51 @@ module.exports = kind({
                     (params.composeRecipients && params.composeRecipients.length)) {
                 this.$.chatView.preHandleLaunch(params);
             } else if (params.target) {
-                var composeParams = urlTarget.composeParams(params.target);
-                if (composeParams) {
+                var meetingChat = urlTarget.teamsMeetingChat(params.target);
+                var composeParams = meetingChat ? null : urlTarget.composeParams(params.target);
+                if (meetingChat) {
+                    this.findMeetingChat(meetingChat);
+                } else if (composeParams) {
                     this.$.chatView.preHandleLaunch(composeParams);
                 }
             }
         } catch (err) {
             this.error(err);
         }
+    },
+
+    // A link to a Teams meeting (util/urlTarget): open the meeting's chat, which the account's
+    // chat list has as a channel once the account is in the meeting.
+    findMeetingChat: function (chat) {
+        var query = {
+            from: "com.palm.imchannel:1",
+            where: [
+                { prop: "serviceName", op: "=", val: chat.serviceName },
+                { prop: "remoteId", op: "=", val: chat.channel }
+            ],
+            limit: 1
+        };
+        if (mockDb.enabled) {
+            this.gotMeetingChat(null, mockDb.find(query));
+            return;
+        }
+        this.$.meetingChatFinder.send({ query: query });
+    },
+
+    gotMeetingChat: function (inSender, inResponse) {
+        var channel = inResponse && inResponse.results && inResponse.results[0];
+        if (channel) {
+            // As a tap on its row: join it for its history, and open (or make) its thread.
+            this.$.messaging.openChannel(channel);
+        } else {
+            this.$.noMeetingChatDialog.show();
+        }
+        return true;
+    },
+
+    closeNoMeetingChatDialog: function () {
+        this.$.noMeetingChatDialog.hide();
+        return true;
     },
 
     findThread: function (threadId) {

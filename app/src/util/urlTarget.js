@@ -6,6 +6,11 @@
  * webOS has always used. The transports' accounts are known by the full service name, so the
  * prefix goes back on here; without it no account matches and the compose view reports that no
  * IM account of the type is set up.
+ *
+ * A link to a Teams meeting ("https://teams.microsoft.com/l/meetup-join/19%3ameeting_...%40thread.v2/0
+ * ?context=...", as an invitation carries it) names the meeting's chat: its first path part is the
+ * address purple-teams knows that chat by. The system hands such links to this app, which opens
+ * the chat. The call itself is not something a chat can join.
  */
 
 /** Splits "scheme:path?query" without a DOM; the query values come back decoded. */
@@ -64,8 +69,31 @@ function composeParams(target) {
     }
 }
 
+/**
+ * The chat of the Teams meeting a link leads to, as { serviceName, channel } (the fields of the
+ * transport's openChannel and of an imchannel's serviceName and remoteId), or null for any other URL.
+ */
+function teamsMeetingChat(target) {
+    var match = typeof target === 'string' &&
+        /^https:\/\/teams\.(?:microsoft|live)\.com\/l\/meetup-join\/([^\/?#]+)/i.exec(target);
+    if (!match) {
+        return null;
+    }
+    var address;
+    try {
+        address = decodeURIComponent(match[1]);
+    } catch (err) {
+        return null;    // a stray "%"
+    }
+    if (!/^19:[A-Za-z0-9_\-]+@thread\.(?:v2|skype|tacv2)$/.test(address)) {
+        return null;
+    }
+    return { serviceName: 'type_teams', channel: address };
+}
+
 module.exports = {
     parse: parse,
+    teamsMeetingChat: teamsMeetingChat,
     serviceName: serviceName,
     composeParams: composeParams
 };
