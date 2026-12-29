@@ -141,8 +141,10 @@ module.exports = kind({
         this.runServerQuery();
     },
 
+    // Every channel, however many: a thread whose channel is not among them is left out of the list.
     runChannelQuery: function () {
         this.channelService.call({
+            all: true,
             query: { select: ["_id", "background", "serverId", "displayName", "name", "remoteId"] }
         });
     },
