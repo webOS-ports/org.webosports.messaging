@@ -335,6 +335,11 @@ module.exports = kind({
         this.$.channelsView.promptJoin();
     },
 
+    /** Open a channel by its imchannel record, as a tap on its row does. */
+    openChannel: function (record) {
+        this.$.channelsView.openRecord(record);
+    },
+
     relaySelectThread: function (inSender, inEvent) {
         this.doSelectThread(inEvent);
         return true;

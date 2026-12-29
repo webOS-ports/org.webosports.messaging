@@ -219,6 +219,11 @@ module.exports = kind({
         return true;
     },
 
+    /** Open a channel by its imchannel record, wherever the lists are (a link to a meeting's chat). */
+    openChannel: function (record) {
+        this.$.serverList.openChannel(record);
+    },
+
     serverDrillChanged: function (inSender, inEvent) {
         this.$.serverBackBtn.setShowing(
             (this._curTab === TAB_SERVERS) && !!(inEvent && inEvent.drilledIn));
