@@ -44,6 +44,7 @@ var kind = require('enyo/kind'),
     ConversationService = require('../data/ConversationService'),
     transportPicker = require('../util/transportPicker'),
     quoteJump = require('../util/quoteJump'),
+    quoteText = require('../util/quoteText'),
     chatSearch = require('../util/chatSearch'),
     SearchInput = require('./widgets/SearchInput'),
     forward = require('../util/forward'),
@@ -2041,9 +2042,7 @@ module.exports = kind({
         // is the original's serviceMessageId, which the transport hands to the network so OTHER
         // clients thread the reply too; the fields also render the local echo's quote card.
         if (this.replyToMessage && !extra) {
-            var qsrc = messagingUtils.message.unescapeText(this.replyToMessage.messageText || "")
-                .replace(/[\r\n]+/g, " ").replace(/\s+/g, " ");
-            params.quotedText = qsrc;
+            params.quotedText = quoteText.from(this.replyToMessage);
             params.quotedFrom = (this.replyToMessage.from && this.replyToMessage.from.name) ?
                 this.replyToMessage.from.name : "";
             params.quotedMessageId = this.replyToMessage.serviceMessageId || "";

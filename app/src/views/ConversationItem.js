@@ -19,6 +19,7 @@ var kind = require('enyo/kind'),
     mentionMarkup = require('../util/mentionMarkup'),
     fileOffer = require('../util/fileOffer'),
     forwarded = require('../util/forwarded'),
+    quoteText = require('../util/quoteText'),
     sentExtras = require('../util/sentExtras'),
     deliveryReport = require('../util/deliveryReport'),
     mms = require('../util/mms'),
@@ -397,7 +398,6 @@ module.exports = kind({
         var qt = inMessage && inMessage.quotedText;
         if (!qt) { return ""; }
 
-        var safeText = messagingUtils.message.escapeHtml(String(qt)).replace(/\r|\n|\\r|\\n/g, "<br>");
         var from = inMessage.quotedFrom ?
             messagingUtils.message.escapeHtml(String(inMessage.quotedFrom)) : "";
         var idAttr = inMessage.quotedMessageId ?
@@ -406,7 +406,7 @@ module.exports = kind({
 
         return '<div class="reply-quote"' + idAttr + '>' +
             (from ? '<span class="reply-quote-from">' + from + '</span>' : '') +
-            '<span class="reply-quote-text">' + messagingUtils.message.emojify(safeText) +
+            '<span class="reply-quote-text">' + quoteText.html(qt) +
             '</span></div>';
     },
 
