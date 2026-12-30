@@ -45,6 +45,7 @@ var kind = require('enyo/kind'),
     transportPicker = require('../util/transportPicker'),
     quoteJump = require('../util/quoteJump'),
     quoteText = require('../util/quoteText'),
+    dividerWho = require('../util/dividerWho'),
     chatSearch = require('../util/chatSearch'),
     SearchInput = require('./widgets/SearchInput'),
     forward = require('../util/forward'),
@@ -1744,13 +1745,19 @@ module.exports = kind({
      */
     getDividerCaption: function (message) {
         var username = "";
-        if (message.folder === FOLDERS.INBOX && message.from) {
-            username = message.from.addr;
-        } else if (message.folder === FOLDERS.OUTBOX && message.to && message.to[0]) {
-            username = message.to[0].addr;
-        }
         if (messagingUtils.utils.isTextMessage(message.serviceName)) {
+            if (message.folder === FOLDERS.INBOX && message.from) {
+                username = message.from.addr;
+            } else if (message.folder === FOLDERS.OUTBOX && message.to && message.to[0]) {
+                username = message.to[0].addr;
+            }
             username = messagingUtils.utils.formatAddress(username, message.serviceName);
+        } else {
+            // the name where the address is an id of the service's own (Teams "orgid:...")
+            var thread = this.chatThread;
+            username = dividerWho.who(message, thread && thread.displayName,
+                chatActions.isGroupThread(thread) || !!(thread && thread.channelId) ||
+                message.chatType === "groupchat" || !!message.channelName);
         }
 
         var when = message.localTimestamp ? moment(message.localTimestamp).format("lll") : "";
