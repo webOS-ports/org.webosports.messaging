@@ -44,7 +44,7 @@ module.exports = kind({
                     content: $L("Add an instant messaging account to see your buddies and chat. Text messaging works as soon as your phone is connected.")
                 },
                 {
-                    kind: Button, classes: "connect-phone onyx-affirmative",
+                    kind: Button, classes: "connect-phone onyx-dark",
                     content: $L("Add An Account"), ontap: "addAccount"
                 }
             ]
