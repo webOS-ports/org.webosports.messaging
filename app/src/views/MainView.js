@@ -451,7 +451,8 @@ module.exports = kind({
 
     /** Show the first-run screen only to someone with no IM account; see util/firstUse. */
     checkFirstUse: function () {
-        if (!window.PalmSystem) {
+        // Nor over a new message, which can be a text: another app can start this one for it.
+        if (!window.PalmSystem || this.$.chatView.getViewName() === "composeView") {
             return;
         }
         var accounts = appState.accountService;
@@ -735,21 +736,36 @@ module.exports = kind({
                 // Tapped a notification: open the thread the message belongs to.
                 this.findThread(params.message.conversations[0]);
             } else if (params.compose) {
-                this.$.chatView.preHandleLaunch(params.compose);
+                this.composeForLaunch(params.compose);
             } else if (params.personId || params.messageText ||
                     (params.composeRecipients && params.composeRecipients.length)) {
-                this.$.chatView.preHandleLaunch(params);
+                this.composeForLaunch(params);
             } else if (params.target) {
                 var meetingChat = urlTarget.teamsMeetingChat(params.target);
                 var composeParams = meetingChat ? null : urlTarget.composeParams(params.target);
                 if (meetingChat) {
                     this.findMeetingChat(meetingChat);
                 } else if (composeParams) {
-                    this.$.chatView.preHandleLaunch(composeParams);
+                    this.composeForLaunch(composeParams);
                 }
             }
         } catch (err) {
             this.error(err);
+        }
+    },
+
+    // A new message another app asks for. Into view too: on a phone the pane is beside the list,
+    // and the message was ready there with the list still showing.
+    composeForLaunch: function (params) {
+        if (appState.selectedThread) {
+            this.selectThread(null, null);
+        }
+        this.$.chatView.preHandleLaunch(params);
+        if (this.$.chatView.getViewName() === "composeView") {
+            this.$.views.setIndex(0);   // from the preferences or the first-run screen
+            if (Panels.isScreenNarrow()) {
+                this.$.slidingGroup.setIndex(1);
+            }
         }
     },
 

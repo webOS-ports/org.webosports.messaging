@@ -286,7 +286,8 @@ module.exports = kind({
         var accountService = appState.accountService;
         var addr = (params.ims && params.ims[0]) || (params.phoneNumbers && params.phoneNumbers[0]);
 
-        if (addr && accountService) {
+        // Not before the accounts were read, as when this launch started the app; Send looks again.
+        if (addr && accountService && accountService.loaded) {
             var serviceName = addr.serviceName || addr.type;
             if (!accountService.getAccount(serviceName)) {
                 this.$.composeView.showNotice($L("Unable to launch chat"),
