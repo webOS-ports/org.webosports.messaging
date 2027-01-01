@@ -8,6 +8,7 @@ var kind = require('enyo/kind'),
     InputDecorator = require('onyx/InputDecorator'),
     Input = require('onyx/Input'),
     Image = require('enyo/Image'),
+    IconButton = require('onyx/IconButton'),
     $L = require('enyo/i18n').$L,   // no-op placeholder
     DataList = require('enyo/DataList'),
     Collection = require('enyo/Collection'),
@@ -23,10 +24,13 @@ module.exports = kind({
         // What the field is for ("To", "Share", "Add").
         label: $L("To"),
         // Which addresses to offer: entry -> bool (MsgAddrCollection.accept); null for all.
-        accept: null
+        accept: null,
+        // Who was chosen, shown in place of the search field; empty for none.
+        chosen: ""
     },
     events: {
-        onSelected: ''
+        onSelected: '',
+        onChosenCleared: ''
     },
     bindings: [
         {from: "$.searchInput.value", to: "searchText", oneWay: false}
@@ -34,22 +38,39 @@ module.exports = kind({
     classes: 'onyx-background',
     style: 'display: flex; flex-direction: column',
     components: [
-        {
-            kind: InputDecorator,
-            style: 'box-sizing: border-box; width: 100%; display: flex; flex-direction: row; align-items: center;',
-            components: [
-                {name: "searchLabel", content: $L("To"), style: "font-weight:bold; margin-right:5px; flex: none;"},
-                {
-                    name: "searchInput",
-                    kind: Input,
-                    placeholder: $L("Enter number or search contacts"),
-                    classes: 'search-input',
-                    // min-width: 0, or the input keeps its own width and pushes the glass out of a narrow box
-                    style: "flex: 1 1; min-width: 0; vertical-align:middle;"
-                },
-                { kind: Image, src: "assets/search-input.svg", style: "flex: none;" }
-            ]
-        },
+        // The rows hide by their display, so what lays them out is one further in.
+        {name: "searchRow", components: [
+            {
+                kind: InputDecorator,
+                style: 'box-sizing: border-box; width: 100%; display: flex; flex-direction: row; align-items: center;',
+                components: [
+                    {name: "searchLabel", content: $L("To"), style: "font-weight:bold; margin-right:5px; flex: none;"},
+                    {
+                        name: "searchInput",
+                        kind: Input,
+                        placeholder: $L("Enter number or search contacts"),
+                        classes: 'search-input',
+                        // min-width: 0, or the input keeps its own width and pushes the glass out of a narrow box
+                        style: "flex: 1 1; min-width: 0; vertical-align:middle;"
+                    },
+                    { kind: Image, src: "assets/search-input.svg", style: "flex: none;" }
+                ]
+            }
+        ]},
+        {name: "chosenRow", showing: false, components: [
+            {
+                kind: InputDecorator,
+                style: 'box-sizing: border-box; width: 100%; display: flex; flex-direction: row; align-items: center;',
+                components: [
+                    {name: "chosenFor", content: $L("To"), style: "font-weight:bold; margin-right:5px; flex: none;"},
+                    {name: "chosenLabel", classes: "ellipsized-line", style: "flex: 1 1; min-width: 0;"},
+                    {
+                        name: "chosenClear", kind: IconButton, src: "assets/icon-decline.svg", style: "flex: none;",
+                        ontap: "clearChosen"
+                    }
+                ]
+            }
+        ]},
         {name: 'dataList', kind: DataList, ontap: "selectMsgAddr", components: [
             {classes: 'msg-addr-item', components: [
                 {name: 'addrHeader', classes: 'msg-addr-header',  components: [
@@ -98,6 +119,20 @@ module.exports = kind({
 
     labelChanged: function () {
         this.$.searchLabel.setContent(this.label);
+        this.$.chosenFor.setContent(this.label);
+    },
+
+    chosenChanged: function () {
+        this.$.chosenLabel.setContent(this.chosen);
+        this.$.searchRow.setShowing(!this.chosen);
+        this.$.chosenRow.setShowing(!!this.chosen);
+    },
+
+    clearChosen: function () {
+        this.set('chosen', "");
+        this.$.searchInput.focus();
+        this.doChosenCleared();
+        return true;
     },
 
     acceptChanged: function () {

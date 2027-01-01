@@ -58,21 +58,13 @@ module.exports = kind({
         { classes: "header-shadow" },
         {
             name: "recipientList", kind: MsgAddrSearchList, fit: true,
-            classes: "threads-contactslist", onSelected: "recipientSelected"
+            classes: "threads-contactslist", onSelected: "recipientSelected",
+            onChosenCleared: "clearRecipient"
         },
         { classes: "footer-shadow" },
         {
             // Forwarded messages' files: a chip each, sent one message per file (util/attachments).
             name: "fileChips", showing: false, classes: "attachment-chips"
-        },
-        {
-            name: "chosenBar", showing: false, classes: "attachment-chip", components: [
-                { name: "chosenLabel", classes: "attachment-chip-label" },
-                {
-                    name: "chosenClear", kind: IconButton, src: "assets/icon-decline.svg",
-                    ontap: "clearRecipient"
-                }
-            ]
         },
         {
             name: "footer", kind: Toolbar, classes: "conversation-bottom flex-row", components: [
@@ -125,7 +117,7 @@ module.exports = kind({
     /** Called when the view is shown, so a stale recipient from last time is not carried over. */
     reset: function () {
         this.recipient = null;
-        this.$.chosenBar.setShowing(false);
+        this.$.recipientList.set('chosen', "");
         this.clearFiles();
         this.$.richText.set('value', "");
         this.$.recipientList.reload();
@@ -232,18 +224,16 @@ module.exports = kind({
 
     setRecipient: function (recipient) {
         this.recipient = recipient;
-        this.$.chosenLabel.setContent(
-            messagingUtils.utils.formatAddress(recipient.value, recipient.type) +
-            (recipient.displayName ? " — " + recipient.displayName : ""));
-        this.$.chosenBar.setShowing(true);
-        // The bar takes room from the list; refit, or the composer is pushed off the bottom.
-        this.resize();
+        var address = messagingUtils.utils.formatAddress(recipient.value, recipient.type);
+        var name = recipient.displayName;
+        this.$.recipientList.set('chosen', name && name !== recipient.value ? name + " — " + address : address);
+        // On to the message; after the search field's own focus, when the view was just opened.
+        var message = this.$.richText;
+        setTimeout(function () { message.focus(); }, 0);
     },
 
     clearRecipient: function () {
         this.recipient = null;
-        this.$.chosenBar.setShowing(false);
-        this.resize();
         return true;
     },
 
