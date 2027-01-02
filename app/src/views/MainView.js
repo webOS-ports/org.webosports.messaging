@@ -93,7 +93,8 @@ module.exports = kind({
                             onNewFavorite: "showAddFavoriteList",
                             onLoginStatesChange: "loginStatesChange",
                             onAddAccount: "showAddAccountDialog",
-                            onClearUnreadCount: "clearUnreadCount"
+                            onClearUnreadCount: "clearUnreadCount",
+                            onThreadsLoaded: "threadsLoaded"
                         },
                         {
                             name: "chatView", kind: ChatView, fit: true,
@@ -239,6 +240,11 @@ module.exports = kind({
     create: function () {
         this.inherited(arguments);
         this.launchParamsHandled = false;
+        // For the first-run screen (checkFirstUse): whether the launch that started the app was
+        // read yet, whether it asked for something, and whether the screen was decided on.
+        this.launchRead = false;
+        this.launchAsked = false;
+        this.firstUseSettled = false;
         this.prefs = null;
 
         this.$.views.setIndex(0);
@@ -446,21 +452,50 @@ module.exports = kind({
         // menu labels current, and let an open chat offer what can be sent on now.
         this.setOfflineMenuItem();
         this.checkFirstUse();
+        // An account added from the first-run screen: it has nothing left to ask for.
+        var accounts = appState.accountService;
+        if (this.$.views.getIndex() === 1 && accounts && accounts.loaded &&
+                accounts.getImAccounts().length > 0) {
+            this.$.views.setIndex(0);
+        }
         this.$.chatView.accountsChanged();
     },
 
-    /** Show the first-run screen only to someone with no IM account; see util/firstUse. */
+    threadsLoaded: function () {
+        this.checkFirstUse();
+        return true;
+    },
+
+    /**
+     * Decide on the first-run screen, once for each time the app is started, when the prefs, the
+     * accounts, the chats and the launch are all known; see util/firstUse. Shown, it is not shown
+     * again: the flag is cleared then, not at Done, which a card thrown away never reaches.
+     */
     checkFirstUse: function () {
-        if (!window.PalmSystem) {
+        if (!window.PalmSystem || this.firstUseSettled || !this.launchRead) {
             return;
         }
         var accounts = appState.accountService;
+        var busy = this.launchAsked || this.$.chatView.hasContent() || this.$.views.getIndex() !== 0;
         var action = firstUse(this.prefs, !!(accounts && accounts.loaded),
-            accounts && accounts.loaded ? accounts.getImAccounts().length : 0);
-        if (action === "clear") {
-            this.doneFirstLaunch();
-        } else if (action === "show" && this.$.views.getIndex() !== 1) {
+            accounts && accounts.loaded ? accounts.getImAccounts().length : 0,
+            this.$.messaging.chatCount(), busy);
+        if (action === "wait") {
+            return;
+        }
+        this.firstUseSettled = true;
+        if (action === "show") {
             this.handleFirstLaunch();
+        }
+        if (action === "show" || action === "clear") {
+            this.clearFirstUse();
+        }
+    },
+
+    clearFirstUse: function () {
+        if (this.prefs && this.prefs.firstUseMode && appState.prefsHandler) {
+            this.prefs.firstUseMode = false;
+            appState.prefsHandler.setPrefs(this.prefs);
         }
     },
 
@@ -681,11 +716,8 @@ module.exports = kind({
     },
 
     doneFirstLaunch: function () {
-        if (this.prefs && appState.prefsHandler) {
-            this.prefs.firstUseMode = false;
-            appState.prefsHandler.setPrefs(this.prefs);
-        }
-        // Only leave the first-run screen: clearing the flag must not close preferences.
+        this.clearFirstUse();
+        // Only leave the first-run screen: this must not close preferences.
         if (this.$.views.getIndex() === 1) {
             this.$.views.setIndex(0);
         }
@@ -710,21 +742,36 @@ module.exports = kind({
         }
         this.launchParamsHandled = true;
 
+        var asked = this.openLaunchParams();
+        if (asked && this.$.views.getIndex() === 1) {
+            this.$.views.setIndex(0);   // what was asked for is under the first-run screen
+        }
+        if (!this.launchRead) {
+            this.launchRead = true;
+            this.launchAsked = asked;
+            this.checkFirstUse();
+        }
+    },
+
+    /** Do what the launch asks for; false for a launch that only opens the app. */
+    openLaunchParams: function () {
         var params;
         try {
             if ('PalmSystem' in window && PalmSystem.launchParams) {
                 params = JSON.parse(PalmSystem.launchParams);
             } else {
-                return;
+                return false;
             }
         } catch (err) {
             this.error(err);
-            return;
+            return false;
         }
         if (!params) {
-            return;
+            return false;
         }
 
+        // Asked for, also when it then cannot be done: what says so is not to be covered either.
+        var asked = true;
         try {
             if (params.cameraCapture) {
                 // The Camera app, back with the photo Take Photo asked for (util/cameraCapture).
@@ -735,21 +782,43 @@ module.exports = kind({
                 // Tapped a notification: open the thread the message belongs to.
                 this.findThread(params.message.conversations[0]);
             } else if (params.compose) {
-                this.$.chatView.preHandleLaunch(params.compose);
+                this.composeForLaunch(params.compose);
             } else if (params.personId || params.messageText ||
                     (params.composeRecipients && params.composeRecipients.length)) {
-                this.$.chatView.preHandleLaunch(params);
+                this.composeForLaunch(params);
             } else if (params.target) {
                 var meetingChat = urlTarget.teamsMeetingChat(params.target);
                 var composeParams = meetingChat ? null : urlTarget.composeParams(params.target);
                 if (meetingChat) {
                     this.findMeetingChat(meetingChat);
                 } else if (composeParams) {
-                    this.$.chatView.preHandleLaunch(composeParams);
+                    this.composeForLaunch(composeParams);
+                } else {
+                    asked = false;
                 }
+            } else {
+                asked = false;
             }
         } catch (err) {
             this.error(err);
+        }
+        return asked;
+    },
+
+    // A new message another app asks for. Into view too: on a phone the pane is beside the list,
+    // and the message was ready there with the list still showing. One that cannot be written,
+    // for want of an account, leaves the chat that is open as it is.
+    composeForLaunch: function (params) {
+        if (!params || this.$.chatView.refuseLaunch(params)) {
+            return;
+        }
+        if (appState.selectedThread) {
+            this.selectThread(null, null);
+        }
+        this.$.chatView.preHandleLaunch(params);
+        this.$.views.setIndex(0);   // from the preferences or the first-run screen
+        if (Panels.isScreenNarrow()) {
+            this.$.slidingGroup.setIndex(1);
         }
     },
 
@@ -822,7 +891,7 @@ module.exports = kind({
     },
 
     windowHiddenHandler: function () {
-        if (this.prefs && this.prefs.firstUseMode) {
+        if (this.$.views.getIndex() === 1) {   // the first-run screen
             return true;
         }
         this.$.messaging.windowHiddenHandler();
@@ -833,7 +902,7 @@ module.exports = kind({
     },
 
     windowShownHandler: function () {
-        if (this.prefs && this.prefs.firstUseMode) {
+        if (this.$.views.getIndex() === 1) {   // the first-run screen
             return true;
         }
         this.$.slidingGroup.setIndex(0);
@@ -894,7 +963,7 @@ module.exports = kind({
      */
     leaveThread: function () {
         if (this.$.slidingGroup.getIndex() === 0) {
-            this.selectThread(null, null);   // nothing to slide, so no transition to wait for
+            this.closePane();   // nothing to slide, so no transition to wait for
             return;
         }
         appState.setSelectedThread(null);
@@ -906,8 +975,15 @@ module.exports = kind({
     panelTransitionFinish: function (inSender, inEvent) {
         if (this._closeAfterSlide && inEvent && inEvent.originator === this.$.slidingGroup &&
                 this.$.slidingGroup.getIndex() === 0) {
-            this.selectThread(null, null);
+            this.closePane();
         }
+    },
+
+    // The pane, left for the list: no chat selected, and no New Conversation kept in it either.
+    // Kept, the pane went on counting as showing one, with the cursor still in its message.
+    closePane: function () {
+        this.selectThread(null, null);
+        this.$.chatView.leaveCompose();
     },
 
     serviceErr: function (inSender, inError) {

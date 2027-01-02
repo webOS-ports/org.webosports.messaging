@@ -14,7 +14,7 @@ module.exports = function () {
         var obj = arguments[i];
         if (obj instanceof Error) {
             msgs.push(obj.message || obj.name || obj.toString());
-        } else if (typeof obj === 'string' || typeof obj === 'number' || typeof obj === 'symbol' || obj instanceof RegExp) {
+        } else if (typeof obj === 'string' || typeof obj === 'number' || typeof obj === 'symbol' || obj instanceof RegExp) {   // jshint ignore:line
             msgs.push(obj);
         } else if (typeof obj === 'undefined' || obj === null || typeof obj === 'boolean' || typeof obj === 'function') {
             // nothing useful to user

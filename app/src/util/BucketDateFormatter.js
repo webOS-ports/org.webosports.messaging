@@ -12,7 +12,7 @@
 var moment = require('moment'),
     $L = require('enyo/i18n').$L;
 
-var BucketDateFormatter = module.exports = {
+module.exports = {
     CONST: {
         TODAY: $L("Today"),
         LAST_WEEK: $L("Last week"),

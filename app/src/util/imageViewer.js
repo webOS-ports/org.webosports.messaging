@@ -221,7 +221,7 @@ function open(pictures, index, thumb, onSave, thumbFor) {
     }
     var root = document.querySelector(".image-viewer") || build();
     var url = pictures[index].url;
-    var v = view = {
+    view = {
         root: root, url: url, thumb: thumb, onSave: onSave,
         pictures: pictures, index: index, thumbFor: thumbFor,
         img: root.querySelector(".image-viewer-image"),
@@ -229,6 +229,7 @@ function open(pictures, index, thumb, onSave, thumbFor) {
         s: 1, t: { x: 0, y: 0 }, pointers: {}, openedAt: Date.now(),
         nw: (thumb && thumb.naturalWidth) || 0, nh: (thumb && thumb.naturalHeight) || 0
     };
+    var v = view;
     v.img.onload = function () {
         if (view === v && !v.gesture) {
             layout(v);

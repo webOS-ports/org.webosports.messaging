@@ -232,7 +232,7 @@ function canLoadHistory(serviceName) {
  */
 function messageTime(message) {
     var at = Number(message && (message.timestamp || message.localTimestamp));
-    if (!(at > 0)) {
+    if (isNaN(at) || at <= 0) {
         return 0;
     }
     return at < 1e11 ? at * 1000 : at;

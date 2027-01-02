@@ -122,8 +122,8 @@ async function backfillChannelTimes(db, log) {
 	const channels = await db.get(Array.from(newest.keys()));
 	const merges = [];
 	for (const c of channels) {
-		if (c && !c._del && c._kind && c._kind.indexOf(CHANNEL_KIND.split(":")[0]) === 0
-			&& (c.lastMessageTimestamp || 0) < newest.get(c._id)) {
+		if (c && !c._del && c._kind && c._kind.indexOf(CHANNEL_KIND.split(":")[0]) === 0 &&
+				(c.lastMessageTimestamp || 0) < newest.get(c._id)) {
 			merges.push({ _id: c._id, lastMessageTimestamp: newest.get(c._id) });
 		}
 	}

@@ -192,6 +192,7 @@ function createCommands({ db, tempdb, call, notifier, state, serial, log = conso
 		// Each pass changes the set it reads, so read the first page again until it is empty.
 		// Every pass removes the thread from all it read, so a thread of n messages takes
 		// n / PAGE passes; the bound only stops a db that does not apply our writes.
+		const inOther = (id) => id !== threadId;
 		for (let pass = 0; pass < 10000; pass++) {
 			const { results } = await db.findPage({ from: MESSAGE_KIND, limit: PAGE,
 				where: [{ prop: "conversations", op: "=", val: threadId }] });
@@ -199,7 +200,7 @@ function createCommands({ db, tempdb, call, notifier, state, serial, log = conso
 			if (!msgs.length) { break; }
 			const dels = [], merges = [];
 			for (const m of msgs) {
-				const rest = (m.conversations || []).filter((id) => id !== threadId);
+				const rest = (m.conversations || []).filter(inOther);
 				if (rest.length) { merges.push({ _id: m._id, conversations: rest }); }
 				else { dels.push(m._id); gone.push(m); }
 			}

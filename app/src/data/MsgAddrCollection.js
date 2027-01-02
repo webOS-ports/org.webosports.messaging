@@ -36,7 +36,7 @@ module.exports = kind({
 
     searchTextChanged: function (oldValue, newValue, propertyChanged, opts) {
         this.log(">>"+this.get('searchText')+"<<", arguments);
-        this.extract(this, opts, this.personCollection)
+        this.extract(this, opts, this.personCollection);
     },
 
     extract: function (sender, opts, people, sourceName) {
@@ -46,36 +46,39 @@ module.exports = kind({
         var msgAddrData = [];
         people.forEach(function (person) {
             var allSearchTerms = person.get("allSearchTerms") || [""];
-            for (i=0; i<allSearchTerms.length; ++i) {   // if any search term matches, add all addr for person
-                if (allSearchTerms[i].slice(0, searchLength) === searchText) {
-                    var displayName = person.get('displayName');
-                    var personId = person.get('_id');
-                    if (person.get('ims')) {
-                        person.get('ims').forEach(function (imAddr) {
-                            console.log(displayName, imAddr.value, imAddr.type);
-                            msgAddrData.push({
-                                displayName: displayName,
-                                personId: personId,
-                                value: imAddr.value,
-                                isPhone: false,
-                                type: imAddr.type
-                            });
-                        });
-                    }
-                    if (person.get('phoneNumbers')) {
-                        person.get('phoneNumbers').forEach(function (phoneNumber) {
-                            console.log(displayName, phoneNumber.value, phoneNumber.type);
-                            msgAddrData.push({
-                                displayName: displayName,
-                                personId: personId,
-                                value: phoneNumber.value,
-                                isPhone: true,
-                                type: phoneNumber.type
-                            });
-                        });
-                    }
-                    break;
-                }
+            var matches = false, i;
+            for (i = 0; i < allSearchTerms.length && !matches; ++i) {
+                matches = allSearchTerms[i].slice(0, searchLength) === searchText;
+            }
+            if (!matches) {
+                return;
+            }
+            // Any search term matches: all the person's addresses.
+            var displayName = person.get('displayName');
+            var personId = person.get('_id');
+            if (person.get('ims')) {
+                person.get('ims').forEach(function (imAddr) {
+                    console.log(displayName, imAddr.value, imAddr.type);
+                    msgAddrData.push({
+                        displayName: displayName,
+                        personId: personId,
+                        value: imAddr.value,
+                        isPhone: false,
+                        type: imAddr.type
+                    });
+                });
+            }
+            if (person.get('phoneNumbers')) {
+                person.get('phoneNumbers').forEach(function (phoneNumber) {
+                    console.log(displayName, phoneNumber.value, phoneNumber.type);
+                    msgAddrData.push({
+                        displayName: displayName,
+                        personId: personId,
+                        value: phoneNumber.value,
+                        isPhone: true,
+                        type: phoneNumber.type
+                    });
+                });
             }
         });
 
@@ -83,7 +86,7 @@ module.exports = kind({
             msgAddrData = msgAddrData.filter(this.accept);
         }
         this.log("replacing with " + msgAddrData.length + " models");
-        var removedModels = this.empty(msgAddrData);
+        this.empty(msgAddrData);
 
         if (this.extractSuccess instanceof Function) {
             this.extractSuccess(people.length, msgAddrData.length);

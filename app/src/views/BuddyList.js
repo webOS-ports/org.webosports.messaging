@@ -164,7 +164,7 @@ module.exports = kind({
         // in the order the Mojo list produced from its indexed query.
         var self = this;
         results.sort(function (a, b) {
-            if (!!a.offline !== !!b.offline) {
+            if (Boolean(a.offline) !== Boolean(b.offline)) {
                 return a.offline ? 1 : -1;
             }
             var ga = a.offline ? "" : (a.group || ""), gb = b.offline ? "" : (b.group || "");

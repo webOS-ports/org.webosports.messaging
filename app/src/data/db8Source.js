@@ -55,10 +55,6 @@ module.exports = kind({
     },
 
     fetch: function(rec, opts) {
-        var method,
-            subscribe = false,
-            parameters;
-
         if (rec instanceof Model) {
             this._fetchGet(rec.get(rec.primaryKey), opts);
         } else {
@@ -72,9 +68,9 @@ module.exports = kind({
     _fetchGet: function (ids, opts) {
         var parameters;
         if (ids instanceof Array) {
-            var parameters = {ids: ids};
+            parameters = {ids: ids};
         } else {
-            var parameters = {ids: [ids]};
+            parameters = {ids: [ids]};
         }
         console.log("db8Source fetch get", ids instanceof Array, opts, parameters);
 

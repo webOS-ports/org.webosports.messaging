@@ -4,8 +4,7 @@
  */
 
 var kind = require('enyo/kind'),
-    Collection = require('enyo/Collection'),
-    showErrorBanner = require('../util/showErrorBanner');
+    Collection = require('enyo/Collection');
 
 
 module.exports = kind({
@@ -23,12 +22,12 @@ module.exports = kind({
     parse: function (data) {
         console.log("parsing accounts:", data);
         var accountCapabilites = [];
-        if (!data || ! data.results instanceof Array) {
+        if (!data || !(data.results instanceof Array)) {
             console.error("listAccounts returned no data");
             return accountCapabilites;
         }
         data.results.forEach( function (account) {
-            if (! account || ! account.capabilityProviders instanceof Array) {
+            if (!account || !(account.capabilityProviders instanceof Array)) {
                 return;
             }
             var accountDisplayName = account.loc_name || account.alias;
