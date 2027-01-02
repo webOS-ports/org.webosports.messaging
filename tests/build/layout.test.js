@@ -825,6 +825,25 @@ describe('the packed page laid out at phone size', { skip: skip }, function () {
             light: true, after: { bar: false, composer: true, lit: 0, chat: 'thread-family' } });
     });
 
+    // Reading the contacts again hands on only the ones it added: none the second time, and the
+    // list stayed empty until something was typed.
+    it('lists the contacts each time New Conversation is opened', async function () {
+        var page = async function () {
+            var chatView = require('enyo/dispatcher').$.app_mainView.$.chatView;
+            var list = chatView.$.composeView.$.recipientList.$.dataList, rows = [];
+            for (var i = 0; i < 3; i++) {
+                chatView.openComposeView(null, {});
+                await new Promise(function (r) { setTimeout(r, 400); });
+                rows.push(list.get('collection').length);
+                chatView.closeCompose();
+            }
+            return rows;
+        };
+        var r = await session.evaluate('(' + page.toString() + ')()');
+        assert.ok(r[0] > 0, 'no contacts at all');
+        assert.deepEqual(r, [r[0], r[0], r[0]]);
+    });
+
     // Palm's stylesheet capped names and previews at fixed widths (190px, less beside a badge)
     // for the Pre's 320px screen, so on a wider one they were cut off at two thirds of the row.
     // Each row's text gets the width its column has; a long name stops only at what sits beside

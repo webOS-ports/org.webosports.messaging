@@ -27,7 +27,8 @@ module.exports = kind({
         this.extractSuccess = opts && opts.success;
 
         this.personCollection.fetch({
-                success: this.extract.bind(this),
+                // All the people: what fetch hands on is only who it added, nobody the second time.
+                success: function (sender, opts) { this.extract(sender, opts, this.personCollection); }.bind(this),
                 error: opts && opts.error || showErrorBanner,
                 modelOptions:{parse:true},
                 orderBy: 'sortKey'
