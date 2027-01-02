@@ -171,6 +171,19 @@ module.exports = kind({
         return true;
     },
 
+    /** New Conversation, left for the list on one pane: close it, and let go of its cursor. */
+    leaveCompose: function () {
+        if (this.getViewName() !== "composeView") {
+            return;
+        }
+        var focused = document.activeElement;
+        if (focused && focused.blur && this.$.composeView.hasNode() &&
+                this.$.composeView.hasNode().contains(focused)) {
+            focused.blur();
+        }
+        this.closeCompose();
+    },
+
     closeCompose: function () {
         this.selectViewByName(this.chatThread ? "conversationList" : "defaultView");
         return true;
@@ -278,11 +291,11 @@ module.exports = kind({
         return true;
     },
 
-    /** Launch parameters that name a recipient or body open the compose view pre-filled. */
-    preHandleLaunch: function (params) {
-        if (!params) {
-            return;
-        }
+    /**
+     * Whether a launch's new message cannot be written: its address is of a service there is no
+     * account for. Says so, and leaves what is on screen as it was.
+     */
+    refuseLaunch: function (params) {
         var accountService = appState.accountService;
         var addr = (params.ims && params.ims[0]) || (params.phoneNumbers && params.phoneNumbers[0]);
 
@@ -294,10 +307,14 @@ module.exports = kind({
                     messagingUtils.utils.isTextMessage(serviceName) ?
                         $L("SMS capability is required.") :
                         $L("You have not set up an IM account of this type."));
-                return;
+                return true;
             }
         }
+        return false;
+    },
 
+    /** Launch parameters that name a recipient or body open the compose view pre-filled. */
+    preHandleLaunch: function (params) {
         this.$.composeView.reset();
         this.$.composeView.set('params', params);
         this.selectViewByName("composeView");

@@ -806,17 +806,19 @@ module.exports = kind({
     },
 
     // A new message another app asks for. Into view too: on a phone the pane is beside the list,
-    // and the message was ready there with the list still showing.
+    // and the message was ready there with the list still showing. One that cannot be written,
+    // for want of an account, leaves the chat that is open as it is.
     composeForLaunch: function (params) {
+        if (!params || this.$.chatView.refuseLaunch(params)) {
+            return;
+        }
         if (appState.selectedThread) {
             this.selectThread(null, null);
         }
         this.$.chatView.preHandleLaunch(params);
-        if (this.$.chatView.getViewName() === "composeView") {
-            this.$.views.setIndex(0);   // from the preferences or the first-run screen
-            if (Panels.isScreenNarrow()) {
-                this.$.slidingGroup.setIndex(1);
-            }
+        this.$.views.setIndex(0);   // from the preferences or the first-run screen
+        if (Panels.isScreenNarrow()) {
+            this.$.slidingGroup.setIndex(1);
         }
     },
 
@@ -961,7 +963,7 @@ module.exports = kind({
      */
     leaveThread: function () {
         if (this.$.slidingGroup.getIndex() === 0) {
-            this.selectThread(null, null);   // nothing to slide, so no transition to wait for
+            this.closePane();   // nothing to slide, so no transition to wait for
             return;
         }
         appState.setSelectedThread(null);
@@ -973,8 +975,15 @@ module.exports = kind({
     panelTransitionFinish: function (inSender, inEvent) {
         if (this._closeAfterSlide && inEvent && inEvent.originator === this.$.slidingGroup &&
                 this.$.slidingGroup.getIndex() === 0) {
-            this.selectThread(null, null);
+            this.closePane();
         }
+    },
+
+    // The pane, left for the list: no chat selected, and no New Conversation kept in it either.
+    // Kept, the pane went on counting as showing one, with the cursor still in its message.
+    closePane: function () {
+        this.selectThread(null, null);
+        this.$.chatView.leaveCompose();
     },
 
     serviceErr: function (inSender, inError) {

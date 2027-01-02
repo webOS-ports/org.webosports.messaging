@@ -65,7 +65,8 @@ module.exports = kind({
                     {name: "chosenFor", content: $L("To"), style: "font-weight:bold; margin-right:5px; flex: none;"},
                     {name: "chosenLabel", classes: "ellipsized-line", style: "flex: 1 1; min-width: 0;"},
                     {
-                        name: "chosenClear", kind: IconButton, src: "assets/icon-decline.svg", style: "flex: none;",
+                        name: "chosenClear", kind: IconButton, src: "assets/icon-decline.svg",
+                        classes: "msg-addr-chosen-clear",
                         ontap: "clearChosen"
                     }
                 ]
