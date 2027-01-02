@@ -11,7 +11,6 @@ var kind = require('enyo/kind'),
     IconButton = require('onyx/IconButton'),
     $L = require('enyo/i18n').$L,   // no-op placeholder
     DataList = require('enyo/DataList'),
-    Collection = require('enyo/Collection'),
     MsgAddrCollection = require('../data/MsgAddrCollection'),
     showErrorBanner = require('../util/showErrorBanner');
 

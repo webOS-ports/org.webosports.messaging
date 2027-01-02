@@ -6,7 +6,9 @@
       "exports": true,
       "module": true,
       "module.exports": true,
-      "JSON": false
+      "JSON": false,
+      "PalmSystem": false,
+      "escape": false
     },
     "es3": true,
     "evil": false,

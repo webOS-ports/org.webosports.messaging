@@ -6,6 +6,8 @@
  * service/lib/pictures.js - a picture from a chat, saved where Photos finds it.
  */
 
+"use strict";
+
 var { describe, it, before, after } = require('node:test');
 var assert = require('node:assert/strict');
 var fs = require('fs');

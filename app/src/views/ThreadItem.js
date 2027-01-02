@@ -4,7 +4,6 @@
  */
 
 var kind = require('enyo/kind'),
-    Control = require('enyo/Control'),
     Image = require('enyo/Image'),
     SwipeableItem = require('./widgets/SwipeableItem'),
     messagingUtils = require('../util/messagingUtils'),

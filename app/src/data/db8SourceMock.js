@@ -11,7 +11,7 @@ module.exports = kind({
     kind: Source,
 
     fetch: function(rec, opts) {
-        var i;
+        var i, dbkind, threadId;
         console.log("==> Fetch called...");
 
         if (rec instanceof Model) {
@@ -41,7 +41,7 @@ module.exports = kind({
                     if (rec.conversations.indexOf(threadId)!=-1){
                         return true;
                     } else return false;
-                }
+                };
 
                 messages = messages.filter(filterFunction);
                 console.log("results are ", messages);
@@ -68,7 +68,7 @@ module.exports = kind({
 
     commit: function(rec, opts) {
         console.log("COMMITTING", rec, opts);
-        var i;
+        var i, dbkind, threadId, dataArray;
         console.log("Storing ", rec, (rec instanceof Model), rec.get("dbKind") );
 
         if (rec instanceof Model) {
@@ -78,7 +78,7 @@ module.exports = kind({
                 threadId = rec.get("threadId")||opts.threadId;
                 console.log("threadId: ", threadId);
                 //opts.success(this.dataArray[dbkind][threadId]);
-                var dataArray = this.dataArray["com.palm.message:1"][threadId];
+                dataArray = this.dataArray["com.palm.message:1"][threadId];
                 if (!dataArray) {
                     dataArray = this.dataArray["com.palm.message:1"][threadId] = [];
                 }
@@ -99,7 +99,7 @@ module.exports = kind({
             }
             else if (dbkind === "com.palm.chatthread:1") {
 
-                var dataArray = this.dataArray["com.palm.chatthread:1"];
+                dataArray = this.dataArray["com.palm.chatthread:1"];
                 for (i = 0; i < dataArray.length; i += 1) {
                     if (dataArray[i].personId === rec.get("personId")) {
                         opts.success({returnValue: true});
