@@ -343,6 +343,11 @@ module.exports = kind({
         this.$.buddyList.set('showOffline', !prefs.showOnlineBuddiesOnly);
     },
 
+    /** How many chats there are; null until the list has answered (ThreadList.chatCount). */
+    chatCount: function () {
+        return this.$.threadList.chatCount();
+    },
+
     setSelection: function (chatThread) {
         this.$.threadList.setSelection(chatThread);
         this.$.buddyList.setSelection(chatThread);

@@ -80,8 +80,9 @@ before(async function () {
         await new Promise(function (r) { setTimeout(r, 500); });
     }
 
-    // A device with no messaging account opens on the first-run screen instead of the thread
-    // list, so which view is on screen has to be established before anything is measured.
+    // A device with no IM account and no chats opens on the first-run screen instead of the
+    // thread list, once, so which view is on screen has to be established before anything is
+    // measured.
     firstUse = await session.evaluate(
         '(function () {' +
         '  var b = document.querySelector(".connect-phone");' +
@@ -96,7 +97,7 @@ after(function () {
     if (forward) { forward.close(); }
     try { luna('com.webos.applicationManager/closeByAppId', { id: APP_ID }); } catch (e) { /* fine */ }
 
-    // The thread-list tests have to get past the first-run screen, and tapping Done stores
+    // The thread-list tests have to get past the first-run screen, and showing it stores
     // firstUseMode: false. Put it back, so the device is left as it was found - after the app is
     // gone, because it writes its preferences out again on the way down.
     if (firstUse && prefsId) {

@@ -85,9 +85,10 @@ pushes `service/configuration/db/kinds` so the queries the tests make can be
 answered. The app directory it replaces is kept on the device under
 `/media/internal/org.webosports.app.messaging-<stamp>.tar.gz`.
 
-A device with no messaging account opens on the first-run screen. The tests
-check that screen, then tap Done to reach the thread list, and put
-`firstUseMode` back afterwards so the device is left as it was found.
+A device with no IM account and no chats opens on the first-run screen, the
+first time the app is opened. The tests check that screen, then tap Done to
+reach the thread list, and put `firstUseMode` back afterwards so the device is
+left as it was found.
 
 ## What is not run here, and why
 

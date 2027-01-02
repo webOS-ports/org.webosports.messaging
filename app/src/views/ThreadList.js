@@ -43,7 +43,9 @@ module.exports = kind({
         onThreadLocked: "",
         onThreadLinked: "",
         onUnreadCountChanged: "",
-        onClearUnreadCount: ""
+        onClearUnreadCount: "",
+        // The chats were read for the first time; see chatCount().
+        onThreadsLoaded: ""
     },
 
     components: [
@@ -111,6 +113,7 @@ module.exports = kind({
         this.filterString = "";
         this.selectedRecord = null;
         this.inArchive = false;
+        this.threadCount = null;
 
         this.collection = new Collection({ model: RecordModel });
         this.$.list.set("collection", this.collection);
@@ -203,6 +206,11 @@ module.exports = kind({
         this.inherited(arguments);
     },
 
+    /** How many chats there are, archived ones too; null until the list has answered. */
+    chatCount: function () {
+        return this.threadCount;
+    },
+
     // --- querying ------------------------------------------------------------------------
 
     runQuery: function () {
@@ -244,6 +252,14 @@ module.exports = kind({
     gotThreads: function (inSender, inEvent) {
         var all = (inEvent && inEvent.results) || [];
         this.allThreads = all;
+        // Not what a search found: that is only some of them.
+        if (!this.filterString) {
+            var first = this.threadCount === null;
+            this.threadCount = all.length;
+            if (first) {
+                this.doThreadsLoaded();
+            }
+        }
         var chats = chatsThreads.chatsThreads(all, this.deliveredChannels, this.chatChannels);
         // Muted chats for the alerts (DashboardManager); a search lists only some of them.
         if (!this.filterString) {

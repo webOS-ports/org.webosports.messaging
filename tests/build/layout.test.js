@@ -2656,4 +2656,68 @@ describe('the packed page laid out at phone size', { skip: skip }, function () {
         assert.equal(offScreen.focused, false, 'not into a conversation off screen');
         assert.equal(offScreen.value.indexOf('y'), -1, 'not into a conversation off screen');
     });
+
+    // The first-run screen asks for an IM account. It covered a text's chat on a phone with no IM
+    // account, opened from the alert, and came back each time until Done was tapped.
+    it('shows the first-run screen once, to someone with no account and no chat who opened the app for itself', async function () {
+        var page = async function () {
+            var $ = require('enyo/dispatcher').$, appState = require('src/util/appState');
+            var main = $.app_mainView, acc = appState.accountService, handler = appState.prefsHandler;
+            var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+            var saved = { prefs: main.prefs, im: acc.getImAccounts, count: main.$.messaging.chatCount };
+            var im = 0, chats = 0;
+            acc.getImAccounts = function () { return new Array(im); };
+            main.$.messaging.chatCount = function () { return chats; };
+            main.selectThread(null, null); main.$.chatView.closeCompose(); main.$.slidingGroup.setIndex(0);
+            await wait(600);
+            // The app as it is when just started, with first use still to come.
+            var start = function (asked) {
+                main.$.views.setIndex(0);
+                main.firstUseSettled = false; main.launchRead = true; main.launchAsked = asked;
+                main.prefs = { firstUseMode: true };
+            };
+            var now = function () {
+                return { screen: main.$.views.getIndex() === 1, flag: main.prefs.firstUseMode, settled: main.firstUseSettled };
+            };
+            var out = {};
+            window.PalmSystem = { addBannerMessage: function () {} };
+            try {
+                im = 0; chats = null; start(false); main.checkFirstUse(); out.chatsUnknown = now();
+                chats = 2; main.threadsLoaded(); out.hasChats = now();
+                im = 1; chats = 0; start(false); main.checkFirstUse(); out.hasAccount = now();
+                im = 0; chats = 0; start(true); main.checkFirstUse(); out.asked = now();
+                main.accountsChanged(); out.askedLater = now();
+
+                start(false); main.checkFirstUse(); out.plain = now();
+                main.accountsChanged(); out.plainAgain = now();
+                // Something is asked for while it shows: it is not left under the screen.
+                window.PalmSystem.launchParams = JSON.stringify({ target: 'sms:+31612345678' });
+                main.handleRelaunch(); await wait(500);
+                out.launchedOver = { screen: main.$.views.getIndex() === 1, view: main.$.chatView.getViewName() };
+                main.goBack(); await wait(800);
+
+                // An account added from the screen closes it.
+                start(false); main.checkFirstUse();
+                im = 1; main.accountsChanged(); out.accountAdded = now();
+            } finally {
+                delete window.PalmSystem;
+                acc.getImAccounts = saved.im; main.$.messaging.chatCount = saved.count;
+                main.$.views.setIndex(0);
+                main.firstUseSettled = true;
+                if (saved.prefs && handler) { handler.setPrefs(saved.prefs); } else { main.prefs = saved.prefs; }
+                main.$.messaging.menuToggle(main, 0); main.$.messaging.highlightTabButton(0);
+            }
+            return out;
+        };
+        var r = await session.evaluate('(' + page.toString() + ')()');
+        assert.deepEqual(r.chatsUnknown, { screen: false, flag: true, settled: false }, 'waits for the chats');
+        assert.deepEqual(r.hasChats, { screen: false, flag: false, settled: true }, 'someone with chats is past first use');
+        assert.deepEqual(r.hasAccount, { screen: false, flag: false, settled: true });
+        assert.deepEqual(r.asked, { screen: false, flag: true, settled: true }, 'not over what a launch asked for');
+        assert.deepEqual(r.askedLater, { screen: false, flag: true, settled: true }, 'nor later while the app runs');
+        assert.deepEqual(r.plain, { screen: true, flag: false, settled: true });
+        assert.deepEqual(r.plainAgain, { screen: true, flag: false, settled: true });
+        assert.deepEqual(r.launchedOver, { screen: false, view: 'composeView' });
+        assert.deepEqual(r.accountAdded, { screen: false, flag: false, settled: true });
+    });
 });
