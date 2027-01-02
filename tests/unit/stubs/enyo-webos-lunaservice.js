@@ -10,17 +10,40 @@
 
 "use strict";
 
+/*
+ * The request lists are kept as the real LunaService keeps them (app/lib/enyo-webos/src/
+ * LunaService.js): a request of a component declared with subscribe goes on
+ * activeSubscriptionRequests, any other on activeRequests, and cancel(request) takes it off the
+ * list it is on. cancelRequests.test.js holds this to the library's own source.
+ */
 exports.instance = function (decl) {
     return {
         name: decl.name,
         service: decl.service,
         method: decl.method,
+        subscribe: !!decl.subscribe,
         activeRequests: [],
+        activeSubscriptionRequests: [],
         sent: [],
+        cancelled: [],
         send: function (params) {
+            var request = { params: params };
             this.sent.push(params);
-            return {};
+            (this.subscribe ? this.activeSubscriptionRequests : this.activeRequests).push(request);
+            return request;
         },
-        cancel: function () {}
+        cancel: function (request) {
+            // As the real one: it dereferences the request, so no argument throws.
+            var list = this.activeRequests, i = list.indexOf(request);
+            if (i === -1) {
+                list = this.activeSubscriptionRequests;
+                i = list.indexOf(request);
+            }
+            if (i !== -1) {
+                list.splice(i, 1);
+            }
+            request.cancelled = true;
+            this.cancelled.push(request);
+        }
     };
 };

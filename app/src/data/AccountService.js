@@ -15,6 +15,7 @@ var kind = require('enyo/kind'),
     Component = require('enyo/Component'),
     LunaService = require('enyo-webos/LunaService'),
     messagingUtils = require('../util/messagingUtils'),
+    cancelRequests = require('../util/cancelRequests'),
     mockDb = require('./mockDb');
 
 module.exports = kind({
@@ -61,8 +62,14 @@ module.exports = kind({
             }, 0);
             return;
         }
-        this.$.listAccounts.send({ capability: "MESSAGING" });
+        this.listAccounts();
         this.watchLoginStates();
+    },
+
+    /** Ask for the accounts, in place of the request before this one, not next to it. */
+    listAccounts: function () {
+        cancelRequests(this.$.listAccounts);
+        this.$.listAccounts.send({ capability: "MESSAGING" });
     },
 
     watchLoginStates: function () {
@@ -70,6 +77,8 @@ module.exports = kind({
             return;
         }
         this._watchingLogins = true;
+        // The find whose watch fired is still subscribed: drop it before asking again.
+        cancelRequests(this.$.loginWatch);
         this.$.loginWatch.send({
             query: { from: messagingUtils.imLoginState.dbKind, select: ["accountId"] },
             watch: true
@@ -90,7 +99,7 @@ module.exports = kind({
         var previous = this._loginAccountIds;
         this._loginAccountIds = ids;
         if (this.accountsDiffer(previous, ids)) {
-            this.$.listAccounts.send({ capability: "MESSAGING" });
+            this.listAccounts();
         }
     },
 
